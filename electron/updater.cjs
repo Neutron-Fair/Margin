@@ -4,7 +4,7 @@ const path = require('node:path');
 const https = require('node:https');
 const crypto = require('node:crypto');
 const { pipeline } = require('node:stream/promises');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 
 const UA = 'CoilBookCost-Updater';
 const DEFAULT_OWNER = 'Neutron-Fair';
@@ -494,6 +494,28 @@ function registerUpdater() {
     return merged;
   });
 
+  /*
+   * 安装目录能不能由当前用户直接写。
+   *
+   * 为什么需要（2026-12-08 实测）：用户把 1.2.5 装在 C:\Program Files\CoilBookCost
+   * （allUsers 安装、卸载项写在 HKLM），该目录 ACL 只给 Administrators 完全控制，
+   * 普通用户只有读+执行。此时应用内更新 spawn 的是一个**普通权限**的 cmd 去跑
+   * 「静默卸载 → rmdir → 静默安装」，三步全要管理员：卸载器返回非 0、rmdir 拒绝访问、
+   * 安装器检测到 allUsers 实例又要求提权 —— 而那个 UAC 是在主程序退出之后才弹的，
+   * 用户看不到也没法配合，结果就是「安装包下好了、程序关了、版本没变」。
+   * 用写探针文件判断，比 fs.access(W_OK) 在 Windows 上可靠。
+   */
+  function canWriteDir(dir) {
+    const probe = path.join(dir, `.cbc-write-${process.pid}-${Date.now()}`);
+    try {
+      fs.writeFileSync(probe, 'x');
+      fs.rmSync(probe, { force: true });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   ipcMain.handle('updater:install', async (event, filePath) => {
     assertTrusted(event);
     if (typeof filePath !== 'string') throw new Error('无效的安装包路径');
@@ -511,24 +533,66 @@ function registerUpdater() {
      * 装完版本号不变、文件时间戳不变 —— 等于什么也没装上。
      * 而「全新安装」和「先静默卸载再安装」都是退出码 0。
      *
-     * 顺序：延时 3 秒让本进程彻底退出 → 静默卸载 → 等 6 秒 → 兜底清目录 → 静默安装。
+     * 顺序：等本进程退出 → 清残留 → 静默卸载 → 等 8 秒 → 兜底清目录 → 静默安装。
      * 数据在 %APPDATA%\CoilBookCost（userData），卸载不会删，草稿与方案都还在。
      */
     const exeDir = path.dirname(process.execPath);
     const uninstaller = path.join(exeDir, 'Uninstall CoilBookCost.exe');
-    const parts = ['timeout /t 3 /nobreak >nul'];
-    if (fs.existsSync(uninstaller)) {
-      parts.push(`"${uninstaller}" /S`);
-      parts.push('timeout /t 6 /nobreak >nul');
-      parts.push(`rmdir /s /q "${exeDir}"`);
-      parts.push('timeout /t 1 /nobreak >nul');
-    }
-    parts.push(`"${resolved}" /S`);
+    const needAdmin = !canWriteDir(exeDir);
 
-    const child = spawn('cmd.exe', ['/c', parts.join(' & ')], { detached: true, stdio: 'ignore', windowsHide: true });
-    child.unref();
-    setTimeout(() => app.exit(0), 300);
-    return { ok: true };
+    const steps = [
+      'timeout /t 4 /nobreak >nul',
+      'taskkill /F /IM CoilBookCost.exe /T >nul 2>&1',
+      'timeout /t 1 /nobreak >nul',
+    ];
+    if (fs.existsSync(uninstaller)) {
+      steps.push(`"${uninstaller}" /S`);
+      steps.push('timeout /t 8 /nobreak >nul');
+      steps.push(`rmdir /s /q "${exeDir}"`);
+      steps.push('timeout /t 2 /nobreak >nul');
+    }
+    steps.push(`"${resolved}" /S`);
+
+    if (!needAdmin) {
+      /* user 目录（%LOCALAPPDATA%\Programs）：普通权限够用，不打扰用户 */
+      const child = spawn('cmd.exe', ['/c', steps.join(' & ')], { detached: true, stdio: 'ignore', windowsHide: true });
+      child.unref();
+      setTimeout(() => app.exit(0), 300);
+      return { ok: true, elevated: false };
+    }
+
+    /*
+     * 装在 Program Files（allUsers）：整条链必须提权。
+     *
+     * 先把步骤写成 .cmd，再用 PowerShell `Start-Process -Verb RunAs` 启动它 ——
+     * 关键是**在应用还活着的时候**弹 UAC，用户能看见并点「是」。
+     * UAC 被拒绝时 Start-Process 抛错（退出码非 0）→ 抛给渲染层，主程序**不退出**，
+     * 用户可以重试；只有提权已受理才退出去让脚本接管。
+     */
+    const script = path.join(app.getPath('temp'), `coilbook-upgrade-${Date.now()}.cmd`);
+    try {
+      fs.writeFileSync(script, ['@echo off', ...steps, 'del "%~f0"'].join('\r\n'), 'utf8');
+    } catch (e) {
+      throw new Error(`无法写入升级脚本：${e.message}`);
+    }
+    const r = spawnSync(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-Command',
+        `Start-Process -FilePath cmd.exe -ArgumentList '/c', '${script}' -Verb RunAs -WindowStyle Hidden -ErrorAction Stop`,
+      ],
+      { encoding: 'utf8', windowsHide: true, timeout: 120000 },
+    );
+    if (r.status !== 0) {
+      throw new Error(
+        '安装需要管理员权限（当前装在 Program Files）。请重试，并在「用户账户控制」窗口里点「是」。',
+      );
+    }
+    setTimeout(() => app.exit(0), 500);
+    return { ok: true, elevated: true };
   });
 }
 
