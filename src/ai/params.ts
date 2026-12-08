@@ -62,6 +62,31 @@ export function applyPatch(patch: ParamPatch, current: OrderParams, onChange: (p
   return count;
 }
 
+/** 常见字母开本（长 × 宽，单位 m） */
+const LETTER_SIZES: Record<string, [number, number]> = {
+  a4: [0.297, 0.21],
+  a5: [0.21, 0.148],
+  a6: [0.148, 0.105],
+  b5: [0.25, 0.176],
+  b6: [0.176, 0.125],
+};
+
+/** 国内常见中文开本；「大 xx 开」比同号常规开本大一圈 */
+const CN_SIZES: Record<string, { big: [number, number]; normal: [number, number] }> = {
+  16: { big: [0.285, 0.21], normal: [0.26, 0.185] },
+  32: { big: [0.203, 0.14], normal: [0.185, 0.13] },
+  64: { big: [0.13, 0.092], normal: [0.13, 0.092] },
+};
+
+const PART_KEYS = [
+  ['内页', 'inner'],
+  ['衬纸', 'liner'],
+  ['封面', 'cover'],
+  ['封底', 'back'],
+  ['灰板', 'gray'],
+] as const;
+type PartKey = (typeof PART_KEYS)[number][1];
+
 /** 只提取明确出现的参数，不使用默认对象填补未知值。 */
 export function parseOrderText(text: string): ParamPatch {
   const nested: Record<string, unknown> = {};
@@ -75,11 +100,70 @@ export function parseOrderText(text: string): ParamPatch {
     const match = text.match(new RegExp(`${label}\\s*[:：]?\\s*(\\d+(?:\\.\\d+)?)\\s*(?:g|克)`, 'i'));
     if (match) { const part = (nested[key] ??= {}) as Record<string, unknown>; part.gram = Number(match[1]); }
   }
-  const sizes: Record<string, [number, number]> = { a4: [0.297, 0.21], a5: [0.21, 0.148], a6: [0.148, 0.105], b5: [0.25, 0.176], '16k': [0.26, 0.185] };
-  const standard = text.match(/\b(a4|a5|a6|b5|16k)\b/i);
-  const dimensions = text.match(/(?:^|[^\d.\-])(\d{2,4})\s*[×x*]\s*(\d{2,4})\s*(?:mm|毫米)?/i);
-  if (standard) [inner.len, inner.wid] = sizes[standard[1].toLowerCase()];
-  else if (dimensions) { inner.len = Math.max(Number(dimensions[1]), Number(dimensions[2])) / 1000; inner.wid = Math.min(Number(dimensions[1]), Number(dimensions[2])) / 1000; }
+
+  /*
+   * 尺寸联动（2026-12-08 修）：
+   * 以前解析到「A4 / 210×297」只写 inner，封面/封底/衬纸/灰板仍停在默认 A5 尺寸，
+   * 结果是「内页 A4、封面 A5」，报价整体偏低。现在：
+   *   ① 部位显式尺寸优先（「封面 220×155mm」只改封面）；
+   *   ② 没单独说明时，衬纸跟随内页，封面/封底/灰板按常规余量（长 +10mm、宽 +7mm，
+   *      与默认参数一致）联动；
+   *   ③ 封底、灰板默认跟随封面。
+   */
+  const partSizes: Partial<Record<PartKey, [number, number]>> = {};
+  const consumed: Array<[number, number]> = [];
+  for (const [label, key] of PART_KEYS) {
+    const m = new RegExp(`${label}[^，,。；;\\n]{0,14}?(\\d{2,4})\\s*[×x*]\\s*(\\d{2,4})\\s*(?:mm|毫米)?`, 'i').exec(text);
+    if (!m) continue;
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    if (!(a >= 30 && b >= 30)) continue;
+    partSizes[key] = [Math.max(a, b) / 1000, Math.min(a, b) / 1000];
+    consumed.push([m.index, m.index + m[0].length]);
+  }
+
+  const letter = text.match(/\b(a4|a5|a6|b5|b6)\b/i);
+  const cn = text.match(/(大\s*)?(64|32|16)\s*(?:开|[kK])/);
+  let stdSize: [number, number] | null = null;
+  if (letter) stdSize = LETTER_SIZES[letter[1].toLowerCase()] ?? null;
+  else if (cn) stdSize = (CN_SIZES[cn[2]] ?? CN_SIZES['16'])[cn[1] ? 'big' : 'normal'];
+
+  // 没有开本标注时，取第一个不属于「部位尺寸」的 mm 尺寸
+  if (!stdSize) {
+    const re = /(\d{2,4})\s*[×x*]\s*(\d{2,4})\s*(?:mm|毫米)?/gi;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text))) {
+      if (consumed.some(([s, e]) => m!.index >= s && m!.index < e)) continue;
+      const a = Number(m[1]);
+      const b = Number(m[2]);
+      if (!(a >= 30 && b >= 30)) continue;
+      stdSize = [Math.max(a, b) / 1000, Math.min(a, b) / 1000];
+      break;
+    }
+  }
+
+  if (stdSize || partSizes.inner) {
+    const round3 = (n: number) => Math.round(n * 1000) / 1000;
+    const innerSize = partSizes.inner ?? (stdSize as [number, number]);
+    const linerSize = partSizes.liner ?? innerSize;
+    const coverSize =
+      partSizes.cover ?? ([round3(innerSize[0] + 0.01), round3(innerSize[1] + 0.007)] as [number, number]);
+    const backSize = partSizes.back ?? coverSize;
+    const graySize = partSizes.gray ?? coverSize;
+
+    inner.len = innerSize[0];
+    inner.wid = innerSize[1];
+    const assign = (key: PartKey, size: [number, number]) => {
+      const part = (nested[key] ??= {}) as Record<string, unknown>;
+      part.len = size[0];
+      part.wid = size[1];
+    };
+    assign('liner', linerSize);
+    assign('cover', coverSize);
+    assign('back', backSize);
+    assign('gray', graySize);
+  }
+
   // 只在能判定目标时设置；无部位标识时按封面处理，避免隐式改变封底。
   for (const clause of text.split(/[，,。；;\n]/)) {
     const target = /封底/.test(clause) && !/封面/.test(clause) ? 'back' : 'cover';

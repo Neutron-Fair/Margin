@@ -66,8 +66,14 @@
         const firstActive = tabs[0] && tabs[0].classList.contains('is-active');
         ok('mobile.dock-tabs-4', tabs.length === 4 && firstActive, `tabs=${tabs.length} firstActive=${firstActive}`);
 
-        const openMods = d.querySelectorAll('.module.is-open').length;
-        ok('mobile.modules-collapsed', openMods === 0, `open=${openMods}`);
+        // 手机端信息架构：一次性动作收进「更多」，单据折叠；
+        // 模块默认只展开「01 内页」（其余折叠，避免首屏被撑满），展开状态记在本机
+        const openMods = [...d.querySelectorAll('.module.is-open')].map((el) => el.id);
+        ok(
+          'mobile.modules-collapsed',
+          openMods.length <= 1 && (openMods.length === 0 || openMods[0] === 'module-inner'),
+          `open=${openMods.join(',') || '0'}`,
+        );
 
         ok('mobile.no-overflow-x', d.documentElement.scrollWidth <= 392, `scrollW=${d.documentElement.scrollWidth}`);
 

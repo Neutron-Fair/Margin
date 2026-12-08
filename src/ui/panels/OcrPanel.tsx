@@ -197,8 +197,7 @@ export function OcrPanel({ params, onChange, onClose, onToast }: Props) {
             <span className="note-mark" />
             <span>
               识别出的文本会按「数量 / 尺寸 / 克重 / 覆膜 / 烫金 / UV」等关键词解析填参。
-              本地识别在设备内完成、语言包内置（识别引擎首次使用需联网加载，之后复用缓存）；
-              云端识别需在设置里配置，识别更准、支持复杂排版。
+              本地识别的引擎与语言包都已随包内置，可完全离线使用；云端识别需在设置里配置支持视觉（Vision）的模型，识别更准、支持复杂排版。
             </span>
           </div>
         </div>

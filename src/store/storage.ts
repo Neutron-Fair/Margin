@@ -28,7 +28,11 @@ export interface UserPreset {
   name: string;
   desc?: string;
   target: string;
-  values: Array<{ path: string; value: number | string }>;
+  /**
+   * 相对模块的字段路径 → 值。
+   * 允许 boolean（覆膜/烫金/UV 这类工艺开关），老备份里的 number | string 仍可原样导入。
+   */
+  values: Array<{ path: string; value: number | string | boolean }>;
   builtin?: boolean;
 }
 
@@ -147,9 +151,10 @@ export function saveUserPresets(list: UserPreset[]) {
 
 export const DEFAULT_SETTINGS: Settings = {
   ai: {
-    baseUrl: 'https://token-plan-cn.xiaomimimo.com/v1',
+    // 默认走 DeepSeek 官方 OpenAI 兼容接口（/v1/chat/completions）
+    baseUrl: 'https://api.deepseek.com/v1',
     apiKey: '',
-    model: 'mimo-v2.6-flash',
+    model: 'deepseek-chat',
   },
   ocr: {
     mode: 'local',
@@ -227,7 +232,8 @@ export function importAll(data: unknown): { ok: boolean; message: string } {
     isRecord(p) && typeof p.id === 'string' && typeof p.group === 'string' &&
     typeof p.name === 'string' && typeof p.target === 'string' && Array.isArray(p.values) &&
     p.values.every((v) => isRecord(v) && typeof v.path === 'string' &&
-      (typeof v.value === 'string' || (typeof v.value === 'number' && Number.isFinite(v.value)))))))
+      (typeof v.value === 'string' || typeof v.value === 'boolean' ||
+        (typeof v.value === 'number' && Number.isFinite(v.value)))))))
     return { ok: false, message: '预设格式不正确，未导入任何数据' };
   if (d.settings !== undefined && (!isRecord(d.settings) ||
     (d.settings.ai !== undefined && !isRecord(d.settings.ai)) ||

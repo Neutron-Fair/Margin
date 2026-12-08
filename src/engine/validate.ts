@@ -1,5 +1,6 @@
 import type { OrderParams } from './types.ts';
 import { calcOrder, laminateCost, safeQty } from './calc.ts';
+import { fitPress, fmtCmPair, itemCm } from './imposition.ts';
 
 export type IssueLevel = 'info' | 'warn' | 'error';
 
@@ -199,6 +200,59 @@ export function validateParams(params: OrderParams): Issue[] {
       title: '小批量固定杂费摊薄明显',
       detail: `固定杂费 ¥${params.misc.fixedOverhead} 摊到 ${qty} 本，每本 ¥${(params.misc.fixedOverhead / qty).toFixed(2)}。`,
     });
+  }
+
+  // 7) 尺寸量级：最常见的错是少输/多输小数点（0.21 米写成 21 米或 210 毫米）
+  const LEN_MIN_M = 0.03;
+  const LEN_MAX_M = 1.5;
+  for (const key of ['inner', 'liner', 'cover', 'back', 'gray'] as const) {
+    for (const field of ['len', 'wid'] as const) {
+      const v = pick(params, `${key}.${field}`);
+      if (v === undefined) continue;
+      if (v < LEN_MIN_M || v > LEN_MAX_M) {
+        push({
+          level: 'warn',
+          code: `size-range:${key}.${field}`,
+          title: `${key}.${field} 尺寸量级可疑`,
+          detail: `当前 ${v} m（约 ${Math.round(v * 1000)} mm）。常见成品尺寸在 ${Math.round(
+            LEN_MIN_M * 1000,
+          )}–${Math.round(LEN_MAX_M * 1000)} mm 之间。`,
+          field: `${key}.${field}`,
+          hint: '检查是否把毫米/厘米当成米输入（可用顶部单位切换改为 mm）',
+        });
+      }
+    }
+  }
+
+  // 8) 拼版数与机台走纸：超过对开机最大可拼数就要提示换机台或减版数
+  const MODULE_NAME: Record<string, string> = { inner: '内页', liner: '衬纸', cover: '封面', back: '封底' };
+  for (const key of ['inner', 'liner', 'cover', 'back'] as const) {
+    const m = params[key];
+    const fit = fitPress('2k', m.len, m.wid);
+    const [lenCm, widCm] = itemCm(m.len, m.wid);
+    if (fit.count === 0) {
+      push({
+        level: 'info',
+        code: `imposition-oversize:${key}`,
+        title: `${MODULE_NAME[key]}成品尺寸超出对开机走纸`,
+        detail: `成品 ${fmtCmPair(lenCm, widCm)} 已超过对开机最大走纸 ${fmtCmPair(
+          fit.machine.maxCm[0],
+          fit.machine.maxCm[1],
+        )}，需要更大的机台。`,
+        field: `${key}.len`,
+      });
+      continue;
+    }
+    if (m.imposition > fit.count) {
+      push({
+        level: 'warn',
+        code: `imposition-big:${key}`,
+        title: `${MODULE_NAME[key]}拼版数可能超出对开走纸`,
+        detail: `当前 ${m.imposition} 版；按成品 ${fmtCmPair(lenCm, widCm)} 与 3mm 出血、1cm 咬口折算，对开机最多约 ${fit.count} 版。`,
+        field: `${key}.imposition`,
+        hint: '用「机台拼版 / 算拼数」核对机台，或换成更大的机台',
+      });
+    }
   }
 
   const order: Record<IssueLevel, number> = { error: 0, warn: 1, info: 2 };

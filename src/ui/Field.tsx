@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { FieldDef } from './schema.ts';
 import { fmtInput } from './utils.ts';
+import { fromDisplay, getLengthUnit, numberHints, subscribeLengthUnit, toDisplay } from './units.ts';
 
 interface FieldProps {
   def: FieldDef;
@@ -11,18 +12,39 @@ interface FieldProps {
 
 export function Field({ def, value, onChange, onValidityChange }: FieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState(() => fmtInput(Number(value)));
+  const unit = useSyncExternalStore(subscribeLengthUnit, getLengthUnit, getLengthUnit);
 
-  // 外部改值（载入方案/预设/AI 填参）时同步显示；正在输入时不动，避免打断小数点
+  /*
+   * 只有「长度」字段（unit === 'm'）参与显示单位换算：
+   * 底层 `value` 永远是米，输入框里显示什么由当前单位决定。
+   */
+  const isLength = def.unit === 'm';
+  const hints = isLength ? numberHints(unit) : null;
+  const digits = hints ? hints.digits : def.digits ?? 4;
+  const step = hints ? hints.step : def.step ?? 1;
+
+  const displayValue = isLength ? toDisplay(Number(value), unit) : Number(value);
+  const [text, setText] = useState(() => fmtInput(Number.isFinite(displayValue) ? displayValue : 0, digits));
+  const prevUnit = useRef(unit);
+
+  // 外部改值（载入方案/预设/AI 填参/切单位）时同步显示；正在输入时不动，避免打断小数点
   useEffect(() => {
     const v = Number(value);
     if (!Number.isFinite(v)) return;
+    const switched = prevUnit.current !== unit;
+    prevUnit.current = unit;
+    const dv = isLength ? toDisplay(v, unit) : v;
     const cur = Number.parseFloat(text);
-    if (!Number.isFinite(cur) || Math.abs(cur - v) > 1e-9) {
-      if (document.activeElement !== inputRef.current) setText(fmtInput(v));
+    if (switched) {
+      // 切单位必须立刻刷新，否则输入框还停在旧单位的数字上
+      setText(fmtInput(dv, digits));
+      return;
+    }
+    if (!Number.isFinite(cur) || Math.abs(cur - dv) > 1e-6) {
+      if (document.activeElement !== inputRef.current) setText(fmtInput(dv, digits));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
+  }, [value, unit, digits, isLength]);
 
   if (def.kind === 'select') {
     const current = String(value ?? '');
@@ -33,7 +55,7 @@ export function Field({ def, value, onChange, onValidityChange }: FieldProps) {
           {def.unit ? <span className="field-unit">{def.unit}</span> : null}
         </span>
         <div className="field-box">
-          <select value={current} onChange={(e) => onChange(def.path, e.target.value)}>
+          <select value={current} onChange={(e) => onChange(def.path, e.target.value)} data-field={def.path}>
             {(def.options ?? []).map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -45,11 +67,15 @@ export function Field({ def, value, onChange, onValidityChange }: FieldProps) {
     );
   }
 
+  const unitShown = isLength ? unit : def.unit;
+  const min = def.min ?? (def.path.endsWith('.imposition') ? 1 : 0);
+  const integer = /\.(sheets|sheetsPerBook|imposition|wasteSheets|coilsPerBook)$/.test(def.path);
+
   return (
     <div className={`field${def.span === 2 ? ' field-span2' : ''}`}>
       <span className="field-label">
         <span>{def.label}</span>
-        {def.unit ? <span className="field-unit">{def.unit}</span> : null}
+        {unitShown ? <span className="field-unit">{unitShown}</span> : null}
       </span>
       <div className="field-box">
         <input
@@ -58,6 +84,7 @@ export function Field({ def, value, onChange, onValidityChange }: FieldProps) {
           inputMode="decimal"
           value={text}
           aria-label={def.label}
+          data-field={def.path}
           onChange={(e) => {
             const raw = e.target.value;
             setText(raw);
@@ -75,28 +102,31 @@ export function Field({ def, value, onChange, onValidityChange }: FieldProps) {
               return;
             }
             const n = Number(trimmed);
-            const min = def.min ?? (def.path.endsWith('.imposition') ? 1 : 0);
-            const integer = /\.(sheets|sheetsPerBook|imposition|wasteSheets|coilsPerBook)$/.test(def.path);
-            const valid = /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(trimmed) && Number.isFinite(n) && n >= min && (!integer || Number.isSafeInteger(n));
+            const valid =
+              /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(trimmed) &&
+              Number.isFinite(n) &&
+              n >= min &&
+              (!integer || Number.isSafeInteger(n));
             onValidityChange?.(def.path, valid);
-            if (valid) onChange(def.path, n);
+            // 长度字段提交前换回米
+            if (valid) onChange(def.path, isLength ? fromDisplay(n, unit) : n);
           }}
           onBlur={() => {
             const n = Number(value);
-            setText(fmtInput(Number.isFinite(n) ? n : 0));
+            const base = Number.isFinite(n) ? (isLength ? toDisplay(n, unit) : n) : 0;
+            setText(fmtInput(base, digits));
             onValidityChange?.(def.path, true);
           }}
           onKeyDown={(e) => {
             if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
               e.preventDefault();
-              const step = def.step ?? 1;
               const n = Number(value);
-              const min = def.min ?? (def.path.endsWith('.imposition') ? 1 : 0);
-              const next = Math.max(min, (Number.isFinite(n) ? n : min) + (e.key === 'ArrowUp' ? step : -step));
-              const rounded = Number(next.toFixed(def.digits ?? 4));
-              setText(fmtInput(rounded));
+              const cur = Number.isFinite(n) ? (isLength ? toDisplay(n, unit) : n) : min;
+              const next = Math.max(min, cur + (e.key === 'ArrowUp' ? step : -step));
+              const rounded = Number(next.toFixed(digits));
+              setText(fmtInput(rounded, digits));
               onValidityChange?.(def.path, true);
-              onChange(def.path, rounded);
+              onChange(def.path, isLength ? fromDisplay(rounded, unit) : rounded);
             }
           }}
         />

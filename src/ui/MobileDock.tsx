@@ -5,7 +5,10 @@ import { fmtMoney, fmtUnit } from './utils.ts';
 export type MobileTab = 'calc' | 'detail' | 'quote' | 'more';
 
 interface MobileDockProps {
-  result: OrderResult;
+  /** 输入异常（blocked）时传 null：底部仍显示占位条，不能整块消失 */
+  result: OrderResult | null;
+  /** 订单运费（元），>0 时在价格条上显式给出含运单价 */
+  shipping?: number;
   active: MobileTab;
   onGoCalc: () => void;
   onOpenResult: () => void;
@@ -46,30 +49,65 @@ const ICONS: Record<MobileTab, ReactNode> = {
 /**
  * 手机端常驻价格条 + 底部导航。
  * 价格条常驻的意义：改任何一个参数都能立刻看到单本含税价，不需要跳到结果页。
+ *
+ * 2026-12-08 修正：`result === null`（输入异常/回退提示）时不能整块不渲染——
+ * 那样手机端会「价格条消失 + 没有解除按钮」，看起来像卡死。
  */
-export function MobileDock({ result: r, active, onGoCalc, onOpenResult, onExport, onOpenTools }: MobileDockProps) {
-  const tabs: Array<{ key: MobileTab; label: string; onClick: () => void }> = [
-    { key: 'calc', label: '算价', onClick: onGoCalc },
-    { key: 'detail', label: '明细', onClick: onOpenResult },
-    { key: 'quote', label: '报价单', onClick: onExport },
-    { key: 'more', label: '更多', onClick: onOpenTools },
+export function MobileDock({
+  result: r,
+  shipping = 0,
+  active,
+  onGoCalc,
+  onOpenResult,
+  onExport,
+  onOpenTools,
+}: MobileDockProps) {
+  const tabs: Array<{ key: MobileTab; label: string; onClick: () => void; disabled: boolean }> = [
+    { key: 'calc', label: '算价', onClick: onGoCalc, disabled: false },
+    { key: 'detail', label: '明细', onClick: onOpenResult, disabled: !r },
+    { key: 'quote', label: '报价单', onClick: onExport, disabled: !r },
+    { key: 'more', label: '更多', onClick: onOpenTools, disabled: false },
   ];
 
+  const ship = Number.isFinite(shipping) ? Math.max(0, shipping) : 0;
+  const landed = r && ship > 0 ? (r.finalQuote + ship) / r.orderQty : 0;
+
   return (
-    <div className="mobile-dock">
-      <div className="dock-main">
-        <div className="dock-unit">
-          <span className="label">单本含税</span>
-          <div className="amount num">
-            <span className="cny">¥</span>
-            {fmtUnit(r.unitFinalPrice)}
+    <div className={`mobile-dock${r ? '' : ' is-blocked'}`}>
+      {r ? (
+        <div className="dock-main">
+          <div className="dock-unit">
+            <span className="label">单本含税</span>
+            <div className="amount num">
+              <span className="cny">¥</span>
+              {fmtUnit(r.unitFinalPrice)}
+            </div>
+          </div>
+          <div className="dock-total">
+            <span className="label">总报价</span>
+            <div className="value num">¥{fmtMoney(r.finalQuote)}</div>
+          </div>
+          {ship > 0 && (
+            <div className="label dock-ship">
+              含运 ¥{fmtUnit(landed)} / 本 · 运费 ¥{fmtMoney(ship)}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="dock-main">
+          <div className="dock-unit">
+            <span className="label">输入异常</span>
+            <div className="value num" style={{ fontSize: 14 }}>
+              已暂停报价
+            </div>
+          </div>
+          <div className="dock-total">
+            <button type="button" className="btn btn-ghost" onClick={onGoCalc}>
+              回参数区核对
+            </button>
           </div>
         </div>
-        <div className="dock-total">
-          <span className="label">总报价</span>
-          <div className="value num">¥{fmtMoney(r.finalQuote)}</div>
-        </div>
-      </div>
+      )}
       <nav className="dock-tabs" aria-label="主导航">
         {tabs.map((t) => (
           <button
@@ -77,6 +115,7 @@ export function MobileDock({ result: r, active, onGoCalc, onOpenResult, onExport
             type="button"
             className={`dock-tab${active === t.key ? ' is-active' : ''}`}
             aria-current={active === t.key ? 'page' : undefined}
+            disabled={t.disabled}
             onClick={t.onClick}
           >
             {ICONS[t.key]}

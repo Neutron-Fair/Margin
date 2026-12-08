@@ -84,10 +84,9 @@ export function ToolsPanel({ onOpen, onClose, onReset }: Props) {
               type="button"
               className="list-row menu-row is-danger"
               onClick={() => {
-                if (window.confirm('恢复默认参数会清空当前草稿，方案库不受影响。继续？')) {
-                  onReset();
-                  onClose();
-                }
+                // 二次确认统一在 App.doReset 里做（页头的「重置」也走同一处）
+                onReset();
+                onClose();
               }}
             >
               <span className="list-main">

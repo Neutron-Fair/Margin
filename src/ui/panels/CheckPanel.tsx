@@ -11,9 +11,11 @@ interface Props {
   params: OrderParams;
   onClose: () => void;
   onToast: (msg: string) => void;
+  /** 点击条目跳转到对应参数（展开模块 + 聚焦输入框） */
+  onLocate?: (field?: string) => void;
 }
 
-export function CheckPanel({ params, onClose, onToast }: Props) {
+export function CheckPanel({ params, onClose, onToast, onLocate }: Props) {
   const [aiText, setAiText] = useState('');
   const [busy, setBusy] = useState(false);
   const issues = useMemo(() => validateParams(params), [params]);
@@ -85,6 +87,12 @@ export function CheckPanel({ params, onClose, onToast }: Props) {
 
           <hr className="hair-strong" />
 
+          {issues.length > 0 && onLocate && (
+            <p className="label" style={{ margin: '8px 0 2px', color: 'var(--ink-3)' }}>
+              点击任一问题可跳到对应参数
+            </p>
+          )}
+
           {issues.length === 0 && (
             <div className="empty">参数体检通过，未发现明显异常。</div>
           )}
@@ -96,7 +104,24 @@ export function CheckPanel({ params, onClose, onToast }: Props) {
                   {ISSUE_LABEL[lv]}
                 </div>
                 {grouped[lv].map((i) => (
-                  <div className={`issue is-${i.level}`} key={i.code} style={{ padding: '7px 0' }}>
+                  <div
+                    className={`issue is-${i.level}${i.field && onLocate ? ' is-clickable' : ''}`}
+                    key={i.code}
+                    style={{ padding: '7px 0' }}
+                    onClick={i.field && onLocate ? () => onLocate(i.field) : undefined}
+                    role={i.field && onLocate ? 'button' : undefined}
+                    tabIndex={i.field && onLocate ? 0 : undefined}
+                    onKeyDown={
+                      i.field && onLocate
+                        ? (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onLocate(i.field);
+                            }
+                          }
+                        : undefined
+                    }
+                  >
                     <span className="issue-dot" />
                     <span>
                       <strong>{i.title}</strong>

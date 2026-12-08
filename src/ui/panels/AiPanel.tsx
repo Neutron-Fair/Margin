@@ -90,11 +90,17 @@ export function AiPanel({ params, onChange, onClose, onToast }: Props) {
     const schema = JSON.stringify({
       orderQty: 1000,
       inner: { len: 0.21, wid: 0.148, gram: 80, ton: 5500, sheets: 80 },
-      cover: { gram: 250, laminate: true, foil: false, uv: false },
+      liner: { len: 0.21, wid: 0.148, gram: 100, ton: 5800, sheets: 1 },
+      cover: { len: 0.22, wid: 0.155, gram: 250, laminate: true, foil: false, uv: false },
+      back: { len: 0.22, wid: 0.155, gram: 200, laminate: true },
+      gray: { len: 0.22, wid: 0.155, gram: 600, sheetsPerBook: 1 },
     });
     const r = await chatText(
       effectiveCfg,
-      `你是印刷厂报价助手。把用户描述的线圈本订单转成 JSON 参数。只输出 JSON，不要任何解释。字段参考（数值单位：长度 m、克重 g每平方米、吨价 元每吨、数量 本）：${schema}。可包含 inner/liner/cover/back/gray/misc/profitTax/orderQty，只写你确信的字段。`,
+      `你是印刷厂报价助手。把用户描述的线圈本订单转成 JSON 参数。只输出 JSON，不要任何解释。
+数值单位：长/宽用米（m，A5 = 0.21×0.148、A4 = 0.297×0.21）、克重 g/m²、吨价 元/吨、数量 本、拼版数 面/版；未说明时默认双面印刷。
+若订单整体规格变化（例如改用 A4），必须同时给出 inner / liner / cover / back / gray 的 len 与 wid（cover / back / gray 通常比内页长宽各大 5~10mm），不要只改内页。
+可包含 inner/liner/cover/back/gray/misc/profitTax/orderQty，只写你确信的字段。字段参考：${schema}。`,
       text,
     );
     setBusy(false);

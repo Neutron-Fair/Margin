@@ -10,6 +10,8 @@ interface ResultPanelProps {
   onSave: () => void;
   onTiers: () => void;
   onCheck: () => void;
+  /** 点击体检条目时跳转到对应字段 */
+  onLocate?: (field?: string) => void;
 }
 
 export function ResultPanel({
@@ -20,7 +22,12 @@ export function ResultPanel({
   onSave,
   onTiers,
   onCheck,
+  onLocate,
 }: ResultPanelProps) {
+  const shipping = Number.isFinite(params.shippingFee) ? Math.max(0, params.shippingFee!) : 0;
+  const payable = r.finalQuote + shipping;
+  const warnCount = issues.filter((i) => i.level !== 'info').length;
+
   const rows = [
     { no: '01', name: '内页', val: r.modules.inner.orderTotal },
     { no: '02', name: '衬纸', val: r.modules.liner.orderTotal },
@@ -33,10 +40,6 @@ export function ResultPanel({
     { no: '09', name: '固定杂费', val: r.misc.fixed },
     { no: '10', name: '订单损耗', val: r.wasteAmount, pct: params.misc.wasteRate },
   ];
-
-  const shipping = Number.isFinite(params.shippingFee) ? Math.max(0, params.shippingFee!) : 0;
-  const payable = r.finalQuote + shipping;
-  const warnCount = issues.filter((i) => i.level !== 'info').length;
 
   return (
     <div className="result-panel">
@@ -54,6 +57,11 @@ export function ResultPanel({
           {fmtUnit(r.unitFinalPrice)}
           <span className="tail">/ 本</span>
         </div>
+        {shipping > 0 && (
+          <div className="result-landed">
+            含运 ¥<b>{fmtUnit(payable / r.orderQty)}</b> / 本（另计运费 ¥{fmtMoney(shipping)}）
+          </div>
+        )}
       </div>
 
       <div className="result-duo">
@@ -135,7 +143,23 @@ export function ResultPanel({
             </span>
           </div>
           {issues.slice(0, 4).map((i) => (
-            <div className={`issue is-${i.level}`} key={i.code}>
+            <div
+              className={`issue is-${i.level}${i.field && onLocate ? ' is-clickable' : ''}`}
+              key={i.code}
+              onClick={i.field && onLocate ? () => onLocate(i.field) : undefined}
+              role={i.field && onLocate ? 'button' : undefined}
+              tabIndex={i.field && onLocate ? 0 : undefined}
+              onKeyDown={
+                i.field && onLocate
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onLocate(i.field);
+                      }
+                    }
+                  : undefined
+              }
+            >
               <span className="issue-dot" />
               <span>
                 <strong>{i.title}</strong>

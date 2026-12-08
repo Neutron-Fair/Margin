@@ -122,6 +122,132 @@
   overflow-y: auto;
 }
 
+/* ————————————————— 阻断提示（桌面与手机都必须看得见） ————————————————— */
+.blocked-bar {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border: 1px solid var(--neg);
+  background: var(--neg-wash);
+}
+
+.blocked-text {
+  flex: 1;
+  min-width: 200px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.blocked-text strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--neg);
+}
+
+.blocked-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.blocked-list li {
+  margin: 2px 0;
+}
+
+/* ————————————————— 尺寸单位切换 ————————————————— */
+.unit-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.unit-switch .label {
+  margin-right: 4px;
+  white-space: nowrap;
+}
+
+.unit-btn {
+  min-width: 34px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--hair);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.unit-btn.is-active {
+  border-color: var(--ink);
+  color: var(--ink);
+  background: var(--field-bg);
+}
+
+/* ————————————————— 结果占位 / 含运单价 ————————————————— */
+.result-placeholder {
+  padding: 30px 0;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.result-placeholder p {
+  margin: 6px 0;
+}
+
+.result-landed {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--accent);
+  letter-spacing: 0.02em;
+}
+
+.result-landed b {
+  font-family: var(--serif);
+  font-size: 15px;
+}
+
+/* 体检条目可点击跳转 */
+.issue.is-clickable {
+  cursor: pointer;
+}
+
+.issue.is-clickable:hover strong {
+  color: var(--accent);
+}
+
+.issue.is-clickable:focus-visible {
+  outline: 1px dashed var(--accent);
+  outline-offset: 2px;
+}
+
+/* 手机端价格条：含运单价独占一行 */
+.dock-main {
+  flex-wrap: wrap;
+}
+
+.dock-ship {
+  flex-basis: 100%;
+  margin-top: 4px;
+  color: var(--accent);
+}
+
+.dock-tab:disabled {
+  opacity: 0.35;
+}
+
+/* 输入框下方说明文字 */
+.field-error {
+  font-size: 10.5px;
+  line-height: 1.5;
+  margin-top: 3px;
+}
+
 /* ————————————————— 订单条 ————————————————— */
 .order-bar {
   display: flex;
@@ -966,7 +1092,17 @@ body[data-panel-state='closing'] .sheet {
     color: var(--ink);
   }
 
-  .order-summary > .chip:first-child {
+  /* 尺寸单位与运费各占一行：手机上别挤成竖排 */
+  .order-summary .unit-switch {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--hair);
+  }
+
+  .order-summary .chip-shipping {
     grid-column: 1 / -1;
     flex-direction: row;
     align-items: center;
@@ -976,14 +1112,14 @@ body[data-panel-state='closing'] .sheet {
     border-bottom: 1px solid var(--hair);
   }
 
-  .order-summary > .chip:first-child .field {
+  .order-summary .chip-shipping .field {
     flex-direction: row;
     align-items: center;
     gap: 12px;
     flex: 1;
   }
 
-  .order-summary > .chip:first-child .field-box {
+  .order-summary .chip-shipping .field-box {
     width: 150px;
     flex: none;
   }

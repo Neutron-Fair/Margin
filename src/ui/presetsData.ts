@@ -215,6 +215,156 @@ export const BUILTIN_PRESETS: UserPreset[] = [
     values: [{ path: 'packagingFee', value: 0.22 }],
     builtin: true,
   },
+
+  // —— 开本 · 成品尺寸（覆盖 len / wid，底层仍存米） ——
+  {
+    id: 'b-size-a4',
+    group: '开本 · 成品尺寸',
+    name: 'A4 297×210mm',
+    desc: '成品长 × 宽',
+    target: 'inner',
+    values: [
+      { path: 'len', value: 0.297 },
+      { path: 'wid', value: 0.21 },
+    ],
+    builtin: true,
+  },
+  {
+    id: 'b-size-a5',
+    group: '开本 · 成品尺寸',
+    name: 'A5 210×148mm',
+    desc: '成品长 × 宽',
+    target: 'inner',
+    values: [
+      { path: 'len', value: 0.21 },
+      { path: 'wid', value: 0.148 },
+    ],
+    builtin: true,
+  },
+  {
+    id: 'b-size-a6',
+    group: '开本 · 成品尺寸',
+    name: 'A6 148×105mm',
+    desc: '成品长 × 宽',
+    target: 'inner',
+    values: [
+      { path: 'len', value: 0.148 },
+      { path: 'wid', value: 0.105 },
+    ],
+    builtin: true,
+  },
+  {
+    id: 'b-size-b5',
+    group: '开本 · 成品尺寸',
+    name: 'B5 250×176mm',
+    desc: '成品长 × 宽',
+    target: 'inner',
+    values: [
+      { path: 'len', value: 0.25 },
+      { path: 'wid', value: 0.176 },
+    ],
+    builtin: true,
+  },
+  {
+    id: 'b-size-16k',
+    group: '开本 · 成品尺寸',
+    name: '16 开 260×185mm',
+    desc: '成品长 × 宽',
+    target: 'inner',
+    values: [
+      { path: 'len', value: 0.26 },
+      { path: 'wid', value: 0.185 },
+    ],
+    builtin: true,
+  },
+  {
+    id: 'b-size-32k',
+    group: '开本 · 成品尺寸',
+    name: '32 开 185×130mm',
+    desc: '成品长 × 宽',
+    target: 'inner',
+    values: [
+      { path: 'len', value: 0.185 },
+      { path: 'wid', value: 0.13 },
+    ],
+    builtin: true,
+  },
+
+  // —— 拼版 · 开机费 ——
+  {
+    id: 'b-imp-2',
+    group: '拼版 · 开机费',
+    name: '2 拼 / 上机 120 元',
+    desc: '封面、封底常用',
+    target: 'cover',
+    values: [
+      { path: 'imposition', value: 2 },
+      { path: 'setupFee', value: 120 },
+    ],
+    builtin: true,
+  },
+  {
+    id: 'b-imp-4',
+    group: '拼版 · 开机费',
+    name: '4 拼 / 上机 80 元',
+    desc: '内页、衬纸常用',
+    target: 'inner',
+    values: [
+      { path: 'imposition', value: 4 },
+      { path: 'setupFee', value: 80 },
+    ],
+    builtin: true,
+  },
+  {
+    id: 'b-imp-8',
+    group: '拼版 · 开机费',
+    name: '8 拼 / 上机 90 元',
+    desc: '小开本内页',
+    target: 'inner',
+    values: [
+      { path: 'imposition', value: 8 },
+      { path: 'setupFee', value: 90 },
+    ],
+    builtin: true,
+  },
+
+  // —— 工艺开关（boolean 预设示例，只适用于封面 / 封底） ——
+  {
+    id: 'b-proc-lam-on',
+    group: '工艺 · 开关',
+    name: '覆膜 开',
+    desc: '面积×0.38×1.1，最低 60 元',
+    target: 'cover',
+    values: [{ path: 'laminate', value: true }],
+    builtin: true,
+  },
+  {
+    id: 'b-proc-lam-off',
+    group: '工艺 · 开关',
+    name: '覆膜 关',
+    desc: '不覆膜',
+    target: 'cover',
+    values: [{ path: 'laminate', value: false }],
+    builtin: true,
+  },
+  {
+    id: 'b-proc-foil-on',
+    group: '工艺 · 开关',
+    name: '烫金 开',
+    desc: '按手计价',
+    target: 'cover',
+    values: [{ path: 'foil', value: true }],
+    builtin: true,
+  },
+  {
+    id: 'b-proc-uv-on',
+    group: '工艺 · 开关',
+    name: 'UV 开',
+    desc: '按手计价',
+    target: 'cover',
+    values: [{ path: 'uv', value: true }],
+    builtin: true,
+  },
 ];
 
 export const PRESET_TARGETS: Array<{ value: string; label: string }> = [

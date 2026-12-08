@@ -29,10 +29,47 @@ test('仅接受合法白名单路径、类型和范围', () => {
   assert.equal(({} as Record<string, unknown>).polluted, undefined);
 });
 
-test('尺寸只修改明确识别的内页尺寸', () => {
+test('尺寸会联动衬纸 / 封面 / 封底 / 灰板，封面封底按常规余量放大', () => {
   const patch = parseOrderText('A5 80页');
   assert.equal(patch['inner.len'], 0.21);
   assert.equal(patch['inner.wid'], 0.148);
   assert.equal(patch['inner.sheets'], 40);
-  assert.equal(patch['cover.len'], undefined);
+  // 衬纸跟内页同尺寸
+  assert.equal(patch['liner.len'], 0.21);
+  assert.equal(patch['liner.wid'], 0.148);
+  // 封面 / 封底 / 灰板：长 +10mm、宽 +7mm
+  assert.equal(patch['cover.len'], 0.22);
+  assert.equal(patch['cover.wid'], 0.155);
+  assert.equal(patch['back.len'], 0.22);
+  assert.equal(patch['gray.len'], 0.22);
+  assert.equal(patch['gray.wid'], 0.155);
+});
+
+test('A4 与中文开本都能识别并联动', () => {
+  const a4 = parseOrderText('A4 80页');
+  assert.equal(a4['inner.len'], 0.297);
+  assert.equal(a4['inner.wid'], 0.21);
+  assert.equal(a4['cover.len'], 0.307);
+
+  assert.equal(parseOrderText('大16开')['inner.len'], 0.285);
+  assert.equal(parseOrderText('16开')['inner.len'], 0.26);
+  assert.equal(parseOrderText('32开')['inner.len'], 0.185);
+  assert.equal(parseOrderText('大32开')['inner.len'], 0.203);
+  assert.equal(parseOrderText('B5')['inner.len'], 0.25);
+});
+
+test('部位显式尺寸优先于联动，未提到的部件仍按封面带', () => {
+  const patch = parseOrderText('A5 订单，封面 220×155mm');
+  assert.equal(patch['inner.len'], 0.21);
+  assert.equal(patch['cover.len'], 0.22);
+  assert.equal(patch['cover.wid'], 0.155);
+  // 没单独说封底/灰板 → 跟随封面
+  assert.equal(patch['back.len'], 0.22);
+  assert.equal(patch['gray.len'], 0.22);
+
+  const back = parseOrderText('内页 210×148mm，封底 230×160mm');
+  assert.equal(back['inner.len'], 0.21);
+  assert.equal(back['back.len'], 0.23);
+  // 封面没说明 → 按内页 +10mm
+  assert.equal(back['cover.len'], 0.22);
 });
