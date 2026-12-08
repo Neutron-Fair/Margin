@@ -4,7 +4,7 @@
 
 ---
 
-## 未发布 · 2026-12-08
+## 1.3.2 · 2026-12-08
 
 ### 修复：订单条对齐与响应式重排
 
@@ -14,7 +14,7 @@
 - 修复主页面直接打印时可能隐藏结果或保留双栏空白
 - 新增 `check:order-bar` 并接入 `verify`：14个宽度、两组断点、164项布局/输入/单位/键盘/打印检查
 
-本轮仅提交源码，未更新安装包或 Release。验收记录见 [订单条验收](docs/verification/order-bar-alignment.md)。
+Windows 与 Android 同步发布，计算口径不变。验收记录见 [订单条验收](docs/verification/order-bar-alignment.md)。
 
 ---
 

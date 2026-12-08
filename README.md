@@ -159,7 +159,10 @@ docs/         安卓端设计稿（android-redesign.md 说明 + v0/ 源码与截
 
 | 版本 | 日期 | 主要变更 |
 | --- | --- | --- |
-| **1.2.6** | 2026-11-23 | 修复两处输入处理导致「报价算错」的体验：删空任意输入不再让整页暂停报价；「每本张数」填 0 时该部件整块不计（不再残留上机费与备损费） |
+| **1.3.2** | 2026-12-08 | 订单条六列/三列响应式对齐、手机数量/运费左右排布、输入框边界与打印修复；新增164项订单条回归 |
+| 1.3.1 | 2026-12-08 | 修复装在Program Files时自动更新缺少权限的问题：应用退出前请求提权，取消时保留应用并提示 |
+| 1.3.0 | 2026-12-08 | DeepSeek默认配置、机台拼版助手、自定义预设、毫米/厘米/米切换、手机阻断恢复与体检定位 |
+| 1.2.6 | 2026-11-23 | 修复两处输入处理导致「报价算错」的体验：删空任意输入不再让整页暂停报价；「每本张数」填 0 时该部件整块不计（不再残留上机费与备损费） |
 | 1.2.5 | 2026-11-22 | 修复 Windows「检查更新」的证书链错误（主进程改用 Chromium 网络栈走系统证书库，不关校验）；下载优先 Gitee 分片、检查仍走 GitHub（实测 29KB/s vs 2.1MB/s） |
 | 1.2.4 | 2026-11-22 | 更新源改为「GitHub 优先、Gitee 兜底」：两个源自动切换，Gitee 上的大安装包按 90MB 分片发布，客户端下载后拼接并校验 SHA-256 |
 | 1.2.3 | 2026-11-22 | 「检查更新」打开即自动检查、只留一个按钮；仓库地址与 Token 收进默认折叠的「高级设置」 |
@@ -172,12 +175,11 @@ docs/         安卓端设计稿（android-redesign.md 说明 + v0/ 源码与截
 
 完整更新公告见 [CHANGELOG.md](CHANGELOG.md)。
 
-- Android 包名 `com.coilbook.cost`，`versionCode 10` / `versionName 1.2.6`，使用调试证书签名（不提供正式签名证书）。
-- 桌面端从 1.0.0 / 1.1.x **可以直接覆盖安装**（1.2.0 起修复了旧卸载器导致的升级失败）。
-- 1.2.6 APK：8,002,296 字节，SHA-256 `34A00824BF71374149B878F906E7F3616179DE91A932AE2AEADABD418A05D1F1`。
-- 1.2.6 安装包：149,531,276 字节，SHA-256 `595C3D55096BD42C30FEB10C2DA1EB95A49E039302686AF3356387009903CAE3`。
-- 发布页（GitHub，优先）：<https://github.com/Neutron-Fair/Margin/releases/tag/v1.2.6>
-- 发布页（Gitee，备用）：<https://gitee.com/neutronfair/Margin/releases/tag/v1.2.6>
+- Android 包名 `com.coilbook.cost`，`versionCode 13` / `versionName 1.3.2`，使用调试证书签名（不提供正式签名证书）。
+- 已装Windows 1.3.1的用户可检查更新；1.3.0及更早版本若更新安装失败，请手动下载新版安装一次。
+- 当前安装包大小与SHA-256见 [1.3.2发布说明](docs/release-notes-1.3.2.md)。
+- 发布页（GitHub，优先）：<https://github.com/Neutron-Fair/Margin/releases/tag/v1.3.2>
+- 发布页（Gitee，备用）：<https://gitee.com/neutronfair/Margin/releases/tag/v1.3.2>
 
 ## 更新源
 
