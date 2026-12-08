@@ -15,6 +15,7 @@
     "verify": "node tools/verify.mjs",
     "verify:ocr": "node tools/verify.mjs --ocr",
     "check:features": "node tools/check-features.mjs",
+    "check:order-bar": "node tools/check-order-bar.mjs",
     "dist:win": "npm run build && electron-builder --win nsis",
     "cap:sync": "npm run build && cap sync android",
     "apk:debug": "npm run cap:sync && cd android && gradlew.bat assembleDebug"

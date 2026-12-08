@@ -1,5 +1,5 @@
 /**
- * 一键验收：类型检查 → 单测 → 构建 → 桌面/手机画幅探针 →（可选）离线 OCR
+ * 一键验收：类型检查 → 单测 → 构建 → 桌面/手机画幅探针 → 订单条回归 →（可选）离线 OCR
  *
  *   node tools/verify.mjs           # 快速验收（约 15 秒）
  *   node tools/verify.mjs --ocr     # 含离线 OCR 实证（约 1 分钟）
@@ -199,6 +199,7 @@ function printProbe(result) {
   }
 
   steps.push(['画幅探针', probeFails === 0]);
+  steps.push(['订单条回归', run('node', [path.join(__dirname, 'check-order-bar.mjs')], '订单条布局与交互回归')]);
 
   const failed = steps.filter(([, ok]) => !ok);
   const secs = ((Date.now() - started) / 1000).toFixed(1);

@@ -585,39 +585,44 @@ export default function App() {
 
           <div className="order-bar">
             <div className="order-qty">
-              <span className="label">订单数量</span>
+              <span className="cell-label">订单数量</span>
               <div className="field-box">
                 <QtyInput value={params.orderQty} onChange={(n) => onChange('orderQty', n)} onValidityChange={onValidityChange} />
                 <span className="affix">本</span>
               </div>
             </div>
             <div className="order-summary">
-              <div className="unit-switch" role="group" aria-label="尺寸单位">
-                <span className="label">尺寸单位</span>
-                {(['mm', 'cm', 'm'] as LengthUnit[]).map((u) => (
-                  <button
-                    key={u}
-                    type="button"
-                    className={`unit-btn${lengthUnit === u ? ' is-active' : ''}`}
-                    aria-pressed={lengthUnit === u}
-                    onClick={() => setLengthUnit(u)}
-                  >
-                    {u}
-                  </button>
-                ))}
+              <div className="unit-switch summary-cell" role="group" aria-label="尺寸单位">
+                <span className="cell-label">尺寸单位</span>
+                <div className="unit-btns">
+                  {(['mm', 'cm', 'm'] as LengthUnit[]).map((u) => (
+                    <button
+                      key={u}
+                      type="button"
+                      className={`unit-btn${lengthUnit === u ? ' is-active' : ''}`}
+                      aria-pressed={lengthUnit === u}
+                      onClick={() => setLengthUnit(u)}
+                    >
+                      {u}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="chip chip-shipping">
+              <div className="chip chip-shipping summary-cell">
                 <Field def={{ path: 'shippingFee', label: '订单运费', unit: '元', step: 0.01 }} value={params.shippingFee ?? 0} onChange={onChange} onValidityChange={onValidityChange} />
               </div>
-              <span className="chip">
-                每本可变成本 <b>¥{result ? fmtUnit(result.varPerBook) : '—'}</b>
-              </span>
-              <span className="chip">
-                固定摊薄 <b>¥{result ? fmtUnit(result.overheadPerBook) : '—'}</b>
-              </span>
-              <span className="chip">
-                损耗率 <b>{params.misc.wasteRate}%</b>
-              </span>
+              <div className="chip summary-cell">
+                <span className="cell-label">每本可变成本</span>
+                <b>¥{result ? fmtUnit(result.varPerBook) : '—'}</b>
+              </div>
+              <div className="chip summary-cell">
+                <span className="cell-label">固定摊薄</span>
+                <b>¥{result ? fmtUnit(result.overheadPerBook) : '—'}</b>
+              </div>
+              <div className="chip summary-cell">
+                <span className="cell-label">损耗率</span>
+                <b>{params.misc.wasteRate}%</b>
+              </div>
             </div>
           </div>
 

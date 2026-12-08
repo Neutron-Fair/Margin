@@ -249,23 +249,37 @@
 }
 
 /* ————————————————— 订单条 ————————————————— */
+/* 标签与数值分两行；宽桌面六列、窄桌面三列，避免摘要整组被挤到下一行。 */
 .order-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--s4);
-  padding-bottom: 18px;
+  --order-control-height: 44px;
+  display: grid;
+  grid-template-columns: minmax(110px, 130px) max-content minmax(110px, 150px) repeat(3, max-content);
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px clamp(12px, 1.5vw, 24px);
+  padding-bottom: 20px;
   border-bottom: 2px solid var(--ink);
-  flex-wrap: wrap;
+}
+
+.order-bar .cell-label {
+  font-size: var(--fs-label);
+  line-height: 1.25;
+  letter-spacing: 0.055em;
+  font-weight: 500;
+  color: var(--ink-2);
+  min-height: 14px;
+  white-space: nowrap;
 }
 
 .order-qty {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
 }
 
 .order-qty .field-box {
-  width: 130px;
+  width: 100%;
 }
 
 .order-qty .field-box input {
@@ -273,16 +287,86 @@
   text-align: left;
 }
 
+/* 保留语义分组和既有选择器，布局单元直接参与订单条网格。 */
 .order-summary {
-  margin-left: auto;
-  display: flex;
-  gap: var(--s4);
-  flex-wrap: wrap;
-  align-items: baseline;
+  display: contents;
 }
 
-.order-summary .chip b {
+/* 每个单元都是「标签行在上、数值行在下」，高度一致才能对齐 */
+.order-summary > .summary-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* 尺寸单位：按钮行撑到与输入框等高 */
+.order-summary .unit-switch {
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.order-summary .unit-btns {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--order-control-height);
+}
+
+.order-summary .unit-btn {
+  height: 30px;
+  min-width: 38px;
+  padding: 0 10px;
+}
+
+.order-summary .chip-shipping .field {
+  width: 100%;
+}
+
+/* 输入本体也服从控件高度，避免字号/行高把输入热区撑出边框。 */
+.order-bar .field-box {
+  height: var(--order-control-height);
+  min-height: var(--order-control-height);
+}
+
+.order-bar .field-box input {
+  height: 100%;
+  padding-block: 0;
+  line-height: 1.25;
+}
+
+/* 三枚指标：数值行同样撑 44px，与输入框里的数字居中齐平 */
+.order-summary .chip {
+  align-items: flex-start;
+}
+
+.order-summary .chip > b {
+  display: flex;
+  align-items: center;
+  height: var(--order-control-height);
   font-size: var(--fs-body);
+}
+
+@media (min-width: 901px) and (max-width: 1239px) {
+  .order-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-content: start;
+    column-gap: 12px;
+  }
+
+  .order-qty .field-box {
+    max-width: 150px;
+  }
+
+  .order-qty .field-box input {
+    font-size: 17px;
+  }
+
+  .order-summary .unit-btn {
+    min-width: 32px;
+    padding-inline: 6px;
+  }
 }
 
 /* ————————————————— 模块 ————————————————— */
@@ -1047,6 +1131,7 @@ body[data-panel-state='closing'] .sheet {
 
   /* 订单区：数量一行，指标三列，运费独占一行 */
   .order-bar {
+    --order-control-height: 48px;
     display: block;
     padding-bottom: 14px;
     border-bottom: 1px solid var(--hair);
@@ -1054,12 +1139,13 @@ body[data-panel-state='closing'] .sheet {
 
   .order-qty {
     display: flex;
+    flex-direction: row;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
   }
 
-  .order-qty .label {
+  .order-qty .cell-label {
     font-size: 12px;
     letter-spacing: 0.06em;
     color: var(--ink-2);
@@ -1077,12 +1163,19 @@ body[data-panel-state='closing'] .sheet {
     margin-top: 14px;
     padding-top: 12px;
     border-top: 1px solid var(--hair);
+    align-items: start;
   }
 
   .order-summary .chip {
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
+  }
+
+  /* 手机端数值行不需要桌面那 44px 的等高撑高 */
+  .order-summary .chip > b {
+    height: auto;
+    min-height: 0;
   }
 
   .order-summary .chip b {
@@ -1096,10 +1189,22 @@ body[data-panel-state='closing'] .sheet {
   .order-summary .unit-switch {
     grid-column: 1 / -1;
     display: flex;
+    flex-direction: row;
     align-items: center;
-    gap: 6px;
+    justify-content: flex-start;
+    gap: 12px;
     padding-bottom: 4px;
     border-bottom: 1px solid var(--hair);
+  }
+
+  .order-summary .unit-btns {
+    height: auto;
+    min-height: 0;
+  }
+
+  .order-summary .unit-btn {
+    min-width: 44px;
+    height: 44px;
   }
 
   .order-summary .chip-shipping {
@@ -1115,6 +1220,7 @@ body[data-panel-state='closing'] .sheet {
   .order-summary .chip-shipping .field {
     flex-direction: row;
     align-items: center;
+    justify-content: space-between;
     gap: 12px;
     flex: 1;
   }
@@ -1465,7 +1571,13 @@ body[data-panel-state='closing'] .sheet {
     display: none !important;
   }
 
+  .workspace {
+    display: block;
+    padding: 0;
+  }
+
   .result-col {
+    display: block;
     border-left: 0;
     padding: 0;
     position: static;
